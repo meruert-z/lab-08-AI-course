@@ -1,0 +1,9 @@
+# Exact versions, checked with Python 3.12. Install in a fresh virtual environment:
+#   python3.12 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+numpy==2.5.3
+pytest==9.1.1
+# pytest's own dependencies, pinned too so a fresh install gets the same set
+iniconfig==2.3.0
+packaging==26.3
+pluggy==1.6.0
+pygments==2.21.0
