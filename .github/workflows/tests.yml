@@ -20,3 +20,9 @@ jobs:
 
       - name: Run the tests
         run: python -m pytest -v
+
+      - name: Smoke test the command line (train, resume, evaluate)
+        run: |
+          python -m shoplearn train --fee 100 --days 2000 --seed 0 --out ci.ckpt.json
+          python -m shoplearn train --fee 100 --days 3000 --seed 0 --resume ci.ckpt.json --out ci.ckpt.json
+          python -m shoplearn evaluate ci.ckpt.json
