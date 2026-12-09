@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from shoplearn import GAMMA
-from shoplearn.lab08_core import ShopParams, run_q_learning
+from shoplearn import GAMMA, checkpoint
+from shoplearn.lab08_core import InventoryEnv, ShopParams, run_q_learning
 from shoplearn.learners import epsilon_greedy, q_update
 from shoplearn.trainer import Learner, Settings
 
@@ -39,14 +39,33 @@ def test_fresh_training_equals_run_q_learning(settings, days):
     assert np.array_equal(trained(settings, days).q, reference_q(settings, days))
 
 
-@pytest.mark.parametrize("pieces", [(1, 299), (99, 201), (100, 200), (37, 63, 200)])
-def test_training_in_pieces_equals_one_go(pieces):
-    learner = Learner.fresh(Settings(fee=200, seed=5))
+@pytest.mark.parametrize("pieces", [(1, 299), (99, 201), (100, 200), (101, 199), (37, 63, 200),
+                                    (300,)])
+def test_resume_in_pieces_equals_one_go(tmp_path, pieces):
+    settings = Settings(fee=200, seed=5)
+    path = tmp_path / "ck.json"
+    learner = Learner.fresh(settings)
     for days in pieces:
         learner.train(days)
-    whole = trained(Settings(fee=200, seed=5), sum(pieces))
-    assert learner.q.tobytes() == whole.q.tobytes()
-    assert learner.days_trained == sum(pieces)
+        checkpoint.save(learner, path)
+        learner = checkpoint.load(path)          # every piece goes through the file
+    whole = trained(settings, sum(pieces))
+    assert learner.q.tobytes() == whole.q.tobytes()          # bit for bit
+    assert np.array_equal(learner.visits, whole.visits)
+    assert learner.days_trained == whole.days_trained == sum(pieces)
+    assert checkpoint.to_dict(learner) == checkpoint.to_dict(whole)   # the whole state, too
+
+
+def test_resume_does_not_replay_earlier_days(tmp_path, monkeypatch):
+    path = tmp_path / "ck.json"
+    checkpoint.save(trained(Settings(fee=0, seed=2), 500), path)
+    steps = []
+    original = InventoryEnv.step
+    monkeypatch.setattr(InventoryEnv, "step", lambda env, a: steps.append(a) or original(env, a))
+    resumed = checkpoint.load(path)
+    resumed.train(40)
+    assert len(steps) == 40                       # only the new days were played
+    assert resumed.days_trained == 540
 
 
 def test_same_settings_same_table():
